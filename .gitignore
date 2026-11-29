@@ -1,0 +1,8 @@
+.venv/
+.uv-cache/
+.python/
+.python-bin/
+.ultralytics/
+.smoke/
+__pycache__/
+outputs/

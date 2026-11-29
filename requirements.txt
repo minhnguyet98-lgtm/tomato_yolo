@@ -1,0 +1,6 @@
+# Các thư viện cần thiết cho ứng dụng Streamlit nhận diện bệnh cà chua
+streamlit>=1.30.0
+ultralytics>=8.4.213
+opencv-python>=4.8.0
+Pillow>=10.0.0
+numpy>=1.24.0
