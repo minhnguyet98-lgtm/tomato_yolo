@@ -59,7 +59,6 @@ MODEL_CLASSES = [
     "leaf_curl_mosaic",  # 3: Bệnh xoăn lá / khảm lá
     "powdery_mildew",    # 4: Bệnh phấn trắng
     "leaf_miner",        # 5: Sâu vẽ bùa (thay cho mốc đen lá)
-    "other_disease",     # 6: Bệnh khác (gộp các nhãn bệnh còn lại)
 ]
 
 # Tên hiển thị tiếng Việt và màu khung BGR dễ nhìn cho từng nhãn
@@ -70,7 +69,6 @@ ALLOWED_CLASSES_VI: dict[str, tuple[int, int, int]] = {
     "Bệnh xoăn lá / khảm lá": (255, 123, 0),       # 3: Xanh dương
     "Bệnh phấn trắng": (180, 130, 0),              # 4: Xanh ngọc đậm
     "Sâu vẽ bùa": (69, 167, 40),                   # 5: Xanh lá đậm
-    "Bệnh khác": (95, 95, 95),                     # 6: Xám đậm
 }
 
 # Ánh xạ tên lớp gốc của model (tiếng Anh / tiếng Việt / biến thể tên lớp)
@@ -141,28 +139,7 @@ RAW_LABEL_TO_VI: dict[str, str] = {
     "sau_ve_bua": "Sâu vẽ bùa",
     "sâu vẽ bùa": "Sâu vẽ bùa",
     "sâu vẽ bùa (sâu đục lá)": "Sâu vẽ bùa",
-    # 6: Bệnh khác (gộp các nhãn bệnh còn lại) — other_disease
-    "other_disease": "Bệnh khác",
-    "other disease": "Bệnh khác",
-    "other": "Bệnh khác",
-    "benh_khac": "Bệnh khác",
-    "bệnh khác": "Bệnh khác",
-    "leaf_mold": "Bệnh khác",
-    "tomato_leaf_mold": "Bệnh khác",
-    "leaf mold": "Bệnh khác",
-    "moc_den_la": "Bệnh khác",
-    "moc_la": "Bệnh khác",
-    "benh_moc_den_la": "Bệnh khác",
-    "bệnh mốc đen lá": "Bệnh khác",
-    "bệnh mốc lá": "Bệnh khác",
-    "bacterial_spot": "Bệnh khác",
-    "bacterial spot": "Bệnh khác",
-    "septoria_leaf_spot": "Bệnh khác",
-    "septoria leaf spot": "Bệnh khác",
-    "target_spot": "Bệnh khác",
-    "target spot": "Bệnh khác",
-    "spider_mites_two_spotted_spider_mite": "Bệnh khác",
-    "spider mites two spotted spider mite": "Bệnh khác",
+    
 }
 
 
