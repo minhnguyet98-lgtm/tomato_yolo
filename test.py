@@ -21,8 +21,6 @@ from ultralytics import YOLO
 
 DEFAULT_MODEL_PATH = ROOT / "best.pt"
 
-HEALTHY_KEYWORDS = ("healthy", "khoe manh", "khỏe mạnh")
-
 # Tên hiển thị tiếng Việt và màu khung BGR dễ nhìn cho từng nhãn
 ALLOWED_CLASSES_VI: dict[str, tuple[int, int, int]] = {
     "Bệnh sương mai (mốc sương)": (69, 53, 220),   # 0: Đỏ tươi
@@ -33,110 +31,18 @@ ALLOWED_CLASSES_VI: dict[str, tuple[int, int, int]] = {
     "Sâu vẽ bùa": (69, 167, 40),                   # 5: Xanh lá đậm
 }
 
-# Ánh xạ tên lớp gốc của model (tiếng Anh / tiếng Việt / biến thể tên lớp)
-# về đúng nhãn chuẩn trong ALLOWED_CLASSES_VI.
+# Tên lớp được lưu trong các file .pt. Các lớp ngoài bảng tự động bị bỏ qua.
 RAW_LABEL_TO_VI: dict[str, str] = {
-    # 0: Bệnh sương mai (mốc sương) — late_blight
     "late_blight": "Bệnh sương mai (mốc sương)",
-    "tomato_late_blight": "Bệnh sương mai (mốc sương)",
-    "late blight": "Bệnh sương mai (mốc sương)",
-    "suong_mai": "Bệnh sương mai (mốc sương)",
-    "moc_suong": "Bệnh sương mai (mốc sương)",
-    "benh_suong_mai": "Bệnh sương mai (mốc sương)",
-    "benh_moc_suong": "Bệnh sương mai (mốc sương)",
-    "bệnh sương mai (mốc sương)": "Bệnh sương mai (mốc sương)",
-    "bệnh mốc sương": "Bệnh sương mai (mốc sương)",
-    "bệnh mốc sương (cháy lá muộn)": "Bệnh sương mai (mốc sương)",
-    # 1: Bệnh đốm vòng (bạc lá sớm) — early_blight
     "early_blight": "Bệnh đốm vòng (bạc lá sớm)",
-    "tomato_early_blight": "Bệnh đốm vòng (bạc lá sớm)",
-    "early blight": "Bệnh đốm vòng (bạc lá sớm)",
-    "dom_vong": "Bệnh đốm vòng (bạc lá sớm)",
-    "dom_la_vong": "Bệnh đốm vòng (bạc lá sớm)",
-    "bac_la_som": "Bệnh đốm vòng (bạc lá sớm)",
-    "benh_dom_vong": "Bệnh đốm vòng (bạc lá sớm)",
-    "benh_dom_la_vong": "Bệnh đốm vòng (bạc lá sớm)",
-    "bệnh đốm vòng (bạc lá sớm)": "Bệnh đốm vòng (bạc lá sớm)",
-    "bệnh đốm lá vòng": "Bệnh đốm vòng (bạc lá sớm)",
-    "bệnh đốm vòng (cháy lá sớm)": "Bệnh đốm vòng (bạc lá sớm)",
-    # 2: Bệnh héo xanh — bacterial_wilt
     "bacterial_wilt": "Bệnh héo xanh",
-    "tomato_bacterial_wilt": "Bệnh héo xanh",
-    "bacterial wilt": "Bệnh héo xanh",
-    "tomato_spotted_wilt_virus": "Bệnh héo xanh",
-    "spotted_wilt_virus": "Bệnh héo xanh",
-    "wilt": "Bệnh héo xanh",
-    "heo_xanh": "Bệnh héo xanh",
-    "benh_heo_xanh": "Bệnh héo xanh",
-    "bệnh héo xanh": "Bệnh héo xanh",
-    # 3: Bệnh xoăn lá / khảm lá — leaf_curl_mosaic
     "leaf_curl_mosaic": "Bệnh xoăn lá / khảm lá",
-    "leaf curl mosaic": "Bệnh xoăn lá / khảm lá",
-    "tomato_mosaic_virus": "Bệnh xoăn lá / khảm lá",
-    "mosaic_virus": "Bệnh xoăn lá / khảm lá",
-    "mosaic": "Bệnh xoăn lá / khảm lá",
-    "tomato_yellow_leaf_curl_virus": "Bệnh xoăn lá / khảm lá",
-    "yellow_leaf_curl_virus": "Bệnh xoăn lá / khảm lá",
-    "tylcv": "Bệnh xoăn lá / khảm lá",
-    "leaf_curl": "Bệnh xoăn lá / khảm lá",
-    "xoan_la_kham_la": "Bệnh xoăn lá / khảm lá",
-    "xoan_vang_la": "Bệnh xoăn lá / khảm lá",
-    "kham_la": "Bệnh xoăn lá / khảm lá",
-    "bệnh xoăn lá / khảm lá": "Bệnh xoăn lá / khảm lá",
-    "bệnh khảm lá virus": "Bệnh xoăn lá / khảm lá",
-    "bệnh xoăn vàng lá virus": "Bệnh xoăn lá / khảm lá",
-    # 4: Bệnh phấn trắng — powdery_mildew
     "powdery_mildew": "Bệnh phấn trắng",
-    "tomato_powdery_mildew": "Bệnh phấn trắng",
-    "powdery mildew": "Bệnh phấn trắng",
-    "phan_trang": "Bệnh phấn trắng",
-    "benh_phan_trang": "Bệnh phấn trắng",
-    "bệnh phấn trắng": "Bệnh phấn trắng",
-    # 5: Sâu vẽ bùa (thay cho mốc đen lá) — leaf_miner
     "leaf_miner": "Sâu vẽ bùa",
-    "leafminer": "Sâu vẽ bùa",
-    "leaf miner": "Sâu vẽ bùa",
-    "tomato_leaf_miner": "Sâu vẽ bùa",
-    "sau_ve_bua": "Sâu vẽ bùa",
-    "sâu vẽ bùa": "Sâu vẽ bùa",
-    "sâu vẽ bùa (sâu đục lá)": "Sâu vẽ bùa",
+    "tomato_mosaic_virus": "Bệnh xoăn lá / khảm lá",
+    "tomato_spotted_wilt_virus": "Bệnh héo xanh",
+    "tomato_yellow_leaf_curl_virus": "Bệnh xoăn lá / khảm lá",
 }
-
-
-def _clean_label_key(raw_label: str) -> str:
-    """Chuẩn hóa chuỗi nhãn gốc về chữ thường, thống nhất dấu gạch dưới."""
-    normalized = " ".join(str(raw_label).strip().lower().replace("-", "_").split())
-    while "__" in normalized:
-        normalized = normalized.replace("__", "_")
-    return normalized
-
-
-def normalize_and_filter_label(raw_label: str) -> str | None:
-    """
-    Lọc và ánh xạ tên nhãn từ model sang 6 nhãn bệnh phổ biến tại Việt Nam.
-    Trả về None nếu nhãn thuộc nhóm khỏe mạnh hoặc không nằm trong 6 bệnh cho phép.
-    """
-    cleaned = _clean_label_key(raw_label)
-    cleaned_spaces = cleaned.replace("_", " ")
-    if any(keyword in cleaned_spaces for keyword in HEALTHY_KEYWORDS):
-        return None
-
-    candidates = [cleaned, cleaned_spaces]
-
-    if cleaned.startswith("tomato_"):
-        without_prefix = cleaned[len("tomato_"):]
-        candidates.extend([without_prefix, without_prefix.replace("_", " ")])
-
-    for key in candidates:
-        mapped = RAW_LABEL_TO_VI.get(key)
-        if mapped in ALLOWED_CLASSES_VI:
-            return mapped
-
-    for allowed_vi in ALLOWED_CLASSES_VI:
-        if cleaned == allowed_vi.lower() or cleaned_spaces == allowed_vi.lower():
-            return allowed_vi
-
-    return None
 
 
 @st.cache_resource(show_spinner="Đang tải mô hình nhận diện...")
@@ -299,8 +205,7 @@ def run_detection(
         for box in result.boxes:
             cls_id = int(box.cls[0].item())
             conf = float(box.conf[0].item())
-            raw_label = str(result.names.get(cls_id, cls_id))
-            label_vi = normalize_and_filter_label(raw_label)
+            label_vi = RAW_LABEL_TO_VI.get(result.names.get(cls_id, ""))
             if label_vi is None or conf < conf_threshold:
                 continue
 
@@ -317,9 +222,8 @@ def run_detection(
         model_mode = "classify_fallback"
         probabilities = result.probs.data.detach().cpu().tolist()
         top_idx = max(range(len(probabilities)), key=probabilities.__getitem__)
-        top_raw = str(result.names.get(top_idx, top_idx))
         top_conf = float(probabilities[top_idx])
-        label_vi = normalize_and_filter_label(top_raw)
+        label_vi = RAW_LABEL_TO_VI.get(result.names.get(top_idx, ""))
         if label_vi is not None and top_conf >= conf_threshold:
             detections.append(
                 {
