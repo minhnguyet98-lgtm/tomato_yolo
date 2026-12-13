@@ -7,11 +7,9 @@ import tempfile
 import time
 from typing import Callable
 
-# Thư mục gốc chứa file test.py hiện tại
 ROOT = Path(__file__).resolve().parent
 
-# Lưu file cấu hình Ultralytics vào trong thư mục dự án TRƯỚC khi import ultralytics
-# để tránh lỗi quyền truy cập AppData trên Windows
+# Tránh lỗi quyền ghi vào AppData trên Windows khi import Ultralytics.
 os.environ.setdefault("YOLO_CONFIG_DIR", str(ROOT / ".ultralytics"))
 
 import cv2
@@ -21,45 +19,9 @@ from PIL import Image, ImageDraw, ImageFont
 from ultralytics import YOLO
 
 
-# ==============================================================================
-# CẤU HÌNH ĐƯỜNG DẪN FILE MODEL (WEIGHTS)
-# ------------------------------------------------------------------------------
-# HƯỚNG DẪN SỬA ĐƯỜNG DẪN MODEL:
-# 1. Mặc định chương trình tìm file "best.pt" nằm CÙNG THƯ MỤC với file test.py:
-#       DEFAULT_MODEL_PATH = ROOT / "best.pt"
-# 2. Nếu bạn có file model Object Detection mới (ví dụ: yolov8_tomato_detect.pt)
-#    nằm ở thư mục khác trên máy, hãy sửa dòng DEFAULT_MODEL_PATH bên dưới thành
-#    đường dẫn tuyệt đối trên Windows (giữ tiền tố r"..." để không lỗi dấu \), ví dụ:
-#       DEFAULT_MODEL_PATH = Path(r"D:\models\tomato_detect\weights\best.pt")
-# 3. Ngoài ra, khi chạy web app Streamlit, bạn cũng có thể nhập trực tiếp
-#    đường dẫn file .pt mới vào ô cấu hình ở thanh bên (Sidebar).
-# ==============================================================================
 DEFAULT_MODEL_PATH = ROOT / "best.pt"
 
-# ==============================================================================
-# DANH SÁCH LOẠI BỎ NHÃN KHỎE MẠNH & DANH SÁCH NHÃN BỆNH HỖ TRỢ (0..6)
-# ==============================================================================
-# Từ khóa nhận biết nhãn "cà chua khỏe mạnh" để TUYỆT ĐỐI BỎ QUA (không vẽ box)
-HEALTHY_KEYWORDS = (
-    "healthy",
-    "tomato_healthy",
-    "healthy_tomato",
-    "khoe_manh",
-    "khoe manh",
-    "khỏe mạnh",
-    "ca chua khoe manh",
-    "cà chua khỏe mạnh",
-)
-
-# Danh sách chuẩn 7 lớp của model (0..6)
-MODEL_CLASSES = [
-    "late_blight",       # 0: Bệnh sương mai (mốc sương)
-    "early_blight",      # 1: Bệnh đốm vòng (bạc lá sớm)
-    "bacterial_wilt",    # 2: Bệnh héo xanh
-    "leaf_curl_mosaic",  # 3: Bệnh xoăn lá / khảm lá
-    "powdery_mildew",    # 4: Bệnh phấn trắng
-    "leaf_miner",        # 5: Sâu vẽ bùa (thay cho mốc đen lá)
-]
+HEALTHY_KEYWORDS = ("healthy", "khoe manh", "khỏe mạnh")
 
 # Tên hiển thị tiếng Việt và màu khung BGR dễ nhìn cho từng nhãn
 ALLOWED_CLASSES_VI: dict[str, tuple[int, int, int]] = {
@@ -73,7 +35,6 @@ ALLOWED_CLASSES_VI: dict[str, tuple[int, int, int]] = {
 
 # Ánh xạ tên lớp gốc của model (tiếng Anh / tiếng Việt / biến thể tên lớp)
 # về đúng nhãn chuẩn trong ALLOWED_CLASSES_VI.
-# Nhãn "cà chua khỏe mạnh" sẽ bị chặn ở bước is_healthy_label() trước khi tra bảng này.
 RAW_LABEL_TO_VI: dict[str, str] = {
     # 0: Bệnh sương mai (mốc sương) — late_blight
     "late_blight": "Bệnh sương mai (mốc sương)",
@@ -139,7 +100,6 @@ RAW_LABEL_TO_VI: dict[str, str] = {
     "sau_ve_bua": "Sâu vẽ bùa",
     "sâu vẽ bùa": "Sâu vẽ bùa",
     "sâu vẽ bùa (sâu đục lá)": "Sâu vẽ bùa",
-    
 }
 
 
@@ -151,26 +111,16 @@ def _clean_label_key(raw_label: str) -> str:
     return normalized
 
 
-def is_healthy_label(raw_label: str) -> bool:
-    """
-    Kiểm tra nhãn dự đoán có phải 'cà chua khỏe mạnh' hay không.
-    Trả về True nếu cần bỏ qua tuyệt đối nhãn này.
-    """
-    cleaned = _clean_label_key(raw_label)
-    cleaned_spaces = cleaned.replace("_", " ")
-    return any(keyword in cleaned or keyword in cleaned_spaces for keyword in HEALTHY_KEYWORDS)
-
-
 def normalize_and_filter_label(raw_label: str) -> str | None:
     """
     Lọc và ánh xạ tên nhãn từ model sang 6 nhãn bệnh phổ biến tại Việt Nam.
     Trả về None nếu nhãn thuộc nhóm khỏe mạnh hoặc không nằm trong 6 bệnh cho phép.
     """
-    if is_healthy_label(raw_label):
-        return None
-
     cleaned = _clean_label_key(raw_label)
     cleaned_spaces = cleaned.replace("_", " ")
+    if any(keyword in cleaned_spaces for keyword in HEALTHY_KEYWORDS):
+        return None
+
     candidates = [cleaned, cleaned_spaces]
 
     if cleaned.startswith("tomato_"):
@@ -343,19 +293,13 @@ def run_detection(
     results = model.predict(source=image_bgr, conf=conf_threshold, verbose=False)
     result = results[0]
     detections: list[dict] = []
+    model_mode = "detect"
 
     if result.boxes is not None:
-        model_mode = "detect"
         for box in result.boxes:
             cls_id = int(box.cls[0].item())
             conf = float(box.conf[0].item())
             raw_label = str(result.names.get(cls_id, cls_id))
-
-            # BẮT BUỘC: Bỏ qua hoàn toàn nhãn 'cà chua khỏe mạnh'
-            if is_healthy_label(raw_label):
-                continue
-
-            # Chỉ giữ lại nếu thuộc 6 loại bệnh phổ biến tại Việt Nam
             label_vi = normalize_and_filter_label(raw_label)
             if label_vi is None or conf < conf_threshold:
                 continue
@@ -365,7 +309,6 @@ def run_detection(
                 {
                     "box": (x1, y1, x2, y2),
                     "label_vi": label_vi,
-                    "raw_label": raw_label,
                     "conf": conf,
                 }
             )
@@ -373,27 +316,18 @@ def run_detection(
         # Nhánh tương thích dự phòng nếu model .pt hiện tại là model classify
         model_mode = "classify_fallback"
         probabilities = result.probs.data.detach().cpu().tolist()
-        sorted_indices = sorted(range(len(probabilities)), key=probabilities.__getitem__, reverse=True)
-
-        top_idx = sorted_indices[0]
+        top_idx = max(range(len(probabilities)), key=probabilities.__getitem__)
         top_raw = str(result.names.get(top_idx, top_idx))
         top_conf = float(probabilities[top_idx])
-
-        # Nếu dự đoán cao nhất là 'cà chua khỏe mạnh', bỏ qua hoàn toàn (không vẽ box)
-        if not is_healthy_label(top_raw):
-            label_vi = normalize_and_filter_label(top_raw)
-            if label_vi is not None and top_conf >= conf_threshold:
-                bbox = find_leaf_bbox_opencv(image_bgr)
-                detections.append(
-                    {
-                        "box": bbox,
-                        "label_vi": label_vi,
-                        "raw_label": top_raw,
-                        "conf": top_conf,
-                    }
-                )
-    else:
-        model_mode = "detect"
+        label_vi = normalize_and_filter_label(top_raw)
+        if label_vi is not None and top_conf >= conf_threshold:
+            detections.append(
+                {
+                    "box": find_leaf_bbox_opencv(image_bgr),
+                    "label_vi": label_vi,
+                    "conf": top_conf,
+                }
+            )
 
     annotated_bgr = draw_bounding_boxes(image_bgr, detections)
     return detections, annotated_bgr, model_mode
@@ -423,7 +357,7 @@ def process_video_file(
     model: YOLO,
     conf_threshold: float,
     frame_stride: int = 1,
-    on_frame: Callable[[int, int, np.ndarray, np.ndarray, list[dict]], None] | None = None,
+    on_frame: Callable[[int, int, np.ndarray, list[dict]], None] | None = None,
 ) -> dict:
     """
     Đọc từng khung hình video, chạy nhận diện Object Detection (bỏ qua 'cà chua khỏe mạnh'),
@@ -480,14 +414,12 @@ def process_video_file(
 
             writer.write(annotated_bgr)
             annotated_rgb = cv2.cvtColor(annotated_bgr, cv2.COLOR_BGR2RGB)
-            if sample_annotated_rgb is None or (detections and sample_annotated_rgb is not None):
-                if detections or sample_annotated_rgb is None:
-                    sample_annotated_rgb = annotated_rgb
+            if sample_annotated_rgb is None or detections:
+                sample_annotated_rgb = annotated_rgb
 
             frame_idx += 1
             if on_frame is not None:
-                frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-                on_frame(frame_idx, total_frames, frame_rgb, annotated_rgb, detections)
+                on_frame(frame_idx, total_frames, annotated_rgb, detections)
     finally:
         capture.release()
         if writer is not None:
@@ -665,7 +597,6 @@ def render_video_mode(model_path_input: str, conf_threshold: float) -> None:
                 def on_frame(
                     idx: int,
                     total: int,
-                    _orig_rgb: np.ndarray,
                     ann_rgb: np.ndarray,
                     dets: list[dict],
                 ) -> None:
@@ -862,7 +793,7 @@ def render_camera_mode(model_path_input: str, conf_threshold: float) -> None:
                 continue
 
             failed_reads = 0
-            detections, annotated_bgr, model_mode = run_detection(
+            detections, annotated_bgr, _ = run_detection(
                 model=model,
                 image_bgr=frame_bgr,
                 conf_threshold=conf_threshold,
@@ -881,8 +812,6 @@ def render_camera_mode(model_path_input: str, conf_threshold: float) -> None:
                 info_placeholder.info(
                     f"FPS: `{fps:.1f}` — Không phát hiện bệnh thuộc 6 lớp VN (đã bỏ qua 'cà chua khỏe mạnh')."
                 )
-            if model_mode == "classify_fallback":
-                st.session_state.setdefault("cam_warned_cls", False)
             time.sleep(0.01)
     except Exception as error:
         st.session_state["cam_running"] = False
